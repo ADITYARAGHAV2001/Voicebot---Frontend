@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Rev Voice Assistant</title>
+  <style>
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      font-family: sans-serif;
+      background: #f8f9fa;
+    }
+
+    button {
+      font-size: 20px;
+      padding: 16px 32px;
+      background-color: #007bff;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      margin-bottom: 20px;
+    }
+
+    .status {
+      font-size: 16px;
+      font-style: italic;
+      color: #666;
+    }
+  </style>
+</head>
+
+<body>
+  <button onclick="startListening()">🎤 Speak to Rev</button>
+  <div class="status" id="statusText"></div>
+
+  <script>
+    const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = false;
+    recognition.continuous = false;
+
+    let isListening = false;
+
+    window.onload = () => {
+      // Ask mic permission once
+      navigator.mediaDevices.getUserMedia({ audio: true })
+        .then(stream => stream.getTracks().forEach(track => track.stop()))
+        .catch(() => alert("Mic access is required."));
+    };
+
+    recognition.onstart = () => {
+      isListening = true;
+      document.getElementById('statusText').innerText = "Listening...";
+    };
+
+    recognition.onend = () => {
+      isListening = false;
+      document.getElementById('statusText').innerText = "";
+    };
+
+    recognition.onresult = function (event) {
+      const userInput = event.results[0][0].transcript;
+
+      // Cancel current speech (interruption support)
+      if (speechSynthesis.speaking) {
+        speechSynthesis.cancel();
+      }
+
+      fetch('https://voicebot-puka.onrender.com/api/live/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: userInput })
+      })
+        .then(res => res.json())
+        .then(data => {
+          const responseText = data.response || "Sorry, I didn't get that.";
+          speakResponse(responseText);
+        })
+        .catch(() => speakResponse("Server is not responding."));
+    };
+
+    function startListening() {
+      if (speechSynthesis.speaking) {
+        speechSynthesis.cancel();  // Interrupt speech
+      }
+
+      if (!isListening) {
+        recognition.start(); // Begin speech recognition
+      }
+    }
+
+    function speakResponse(text) {
+      const utterance = new SpeechSynthesisUtterance(text);
+      speechSynthesis.cancel(); // Clear ongoing speech
+      speechSynthesis.speak(utterance);
+    }
+  </script>
+</body>
+
+</html>
